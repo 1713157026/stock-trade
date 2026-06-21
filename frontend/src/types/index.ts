@@ -9,6 +9,15 @@ export interface Drawdown {
   drawdown: number;
 }
 
+export interface StockData {
+  date: string;
+  open?: number;
+  high?: number;
+  low?: number;
+  close?: number;
+  volume?: number;
+}
+
 export interface StrategyMetrics {
   totalReturn: number;
   annualizedReturn: number;
@@ -32,7 +41,10 @@ export interface BacktestResponse {
   };
   dataCount: number;
   strategies: Record<string, StrategyData>;
+  stockData: StockData[];
 }
+
+export type TimeRange = 'all' | '24h' | '5d' | '1m';
 
 export interface BacktestConfig {
   ticker: string;
@@ -74,4 +86,11 @@ export const CHART_TYPES: { key: ChartType; label: string }[] = [
   { key: 'cumulative', label: '累计收益' },
   { key: 'drawdown', label: '回撤曲线' },
   { key: 'daily', label: '日收益率' },
+];
+
+export const TIME_RANGES: { key: TimeRange; label: string; days: number }[] = [
+  { key: 'all', label: '全部', days: 0 },
+  { key: '1m', label: '1个月', days: 30 },
+  { key: '5d', label: '5天', days: 5 },
+  { key: '24h', label: '24h', days: 1 },
 ];

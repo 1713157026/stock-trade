@@ -52,6 +52,27 @@ def dataframe_to_strategies_json(strategies):
     return result
 
 
+def stock_data_to_json(stock_data):
+    result = []
+    for date, row in stock_data.iterrows():
+        date_str = date.strftime("%Y-%m-%d") if hasattr(date, "strftime") else str(date)
+        item = {
+            "date": date_str,
+        }
+        if "Open" in row and pd.notna(row["Open"]):
+            item["open"] = float(row["Open"])
+        if "High" in row and pd.notna(row["High"]):
+            item["high"] = float(row["High"])
+        if "Low" in row and pd.notna(row["Low"]):
+            item["low"] = float(row["Low"])
+        if "Close" in row and pd.notna(row["Close"]):
+            item["close"] = float(row["Close"])
+        if "Volume" in row and pd.notna(row["Volume"]):
+            item["volume"] = float(row["Volume"])
+        result.append(item)
+    return result
+
+
 def metrics_to_json(metrics_df):
     result = {}
     for name, row in metrics_df.iterrows():
@@ -123,6 +144,7 @@ def backtest():
             },
             "dataCount": len(stock_data),
             "strategies": strategies_json,
+            "stockData": stock_data_to_json(stock_data),
         }
         
         return jsonify(response)
@@ -192,6 +214,7 @@ def upload_csv():
             },
             "dataCount": len(stock_data),
             "strategies": strategies_json,
+            "stockData": stock_data_to_json(stock_data),
         }
         
         return jsonify(response)
