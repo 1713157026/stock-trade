@@ -1,6 +1,14 @@
 import io
 import os
+import sys
 from datetime import datetime
+
+if sys.platform == "win32":
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
+os.environ.setdefault("PYTHONIOENCODING", "utf-8")
+os.environ.setdefault("YF_DISABLE_TQM", "1")
 
 import pandas as pd
 from flask import Flask, jsonify, request
@@ -11,7 +19,8 @@ from strategies import run_all_strategies
 from metrics import calculate_all_metrics
 
 app = Flask(__name__)
-CORS(app)
+CORS(app, ensure_ascii=False)
+app.config["JSON_AS_ASCII"] = False
 
 
 def dataframe_to_strategies_json(strategies):
@@ -87,7 +96,7 @@ def backtest():
                 else:
                     stock_data = fetch_stock_data(ticker, period=period)
             except Exception as e:
-                print(f"获取真实数据失败: {e}，使用示例数据")
+                app.logger.warning(f"Failed to fetch real data: {e}, using sample data")
                 stock_data = generate_sample_data(
                     ticker, start_date=start_date, end_date=end_date, period=period
                 )

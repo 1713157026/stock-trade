@@ -1,3 +1,42 @@
+import os
+import sys
+
+if sys.platform == "win32":
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
+import tempfile
+import shutil
+
+tmp_dir = tempfile.gettempdir()
+yf_cache_dir = os.path.join(tmp_dir, "yfinance_cache_v2")
+try:
+    os.makedirs(yf_cache_dir, exist_ok=True)
+except Exception:
+    pass
+
+old_env_cache = os.environ.get("XDG_CACHE_HOME")
+if sys.platform == "win32":
+    local_app_data = os.environ.get("LOCALAPPDATA", os.path.expanduser("~"))
+    alt_cache = os.path.join(local_app_data, "yfinance", "cache")
+    try:
+        os.makedirs(alt_cache, exist_ok=True)
+        yf_cache_dir = alt_cache
+    except Exception:
+        pass
+
+os.environ["XDG_CACHE_HOME"] = yf_cache_dir
+os.environ["YF_DISABLE_TQM"] = "1"
+
+try:
+    import requests_cache
+    requests_cache.install_cache = lambda *a, **kw: None
+except Exception:
+    pass
+
 import yfinance as yf
 import pandas as pd
 import numpy as np
@@ -5,25 +44,46 @@ import time
 from datetime import datetime, timedelta
 
 
+def _safe_print(msg):
+    try:
+        print(msg.encode("utf-8", errors="replace").decode("utf-8", errors="replace"))
+    except Exception:
+        try:
+            print(msg, encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+
+
 def fetch_stock_data(ticker, start_date=None, end_date=None, period="3y", max_retries=3, retry_delay=5):
     for attempt in range(max_retries):
         try:
             if start_date and end_date:
-                data = yf.download(ticker, start=start_date, end=end_date, progress=False)
+                data = yf.download(
+                    ticker, start=start_date, end=end_date, progress=False, timeout=30
+                )
             else:
-                data = yf.download(ticker, period=period, progress=False)
+                data = yf.download(ticker, period=period, progress=False, timeout=30)
 
             if not data.empty:
                 break
         except Exception as e:
-            print(f"第 {attempt + 1} 次获取数据失败: {e}")
+            _safe_print(f"Attempt {attempt + 1} failed: {e}")
+            if "database" in str(e).lower() or "sqlite" in str(e).lower():
+                try:
+                    db_path = os.path.join(yf_cache_dir, "py-yfinance")
+                    if os.path.exists(db_path):
+                        shutil.rmtree(db_path, ignore_errors=True)
+                    _safe_print("Cleared yfinance cache due to database error")
+                except Exception:
+                    pass
+                time.sleep(1)
             if attempt < max_retries - 1:
-                print(f"等待 {retry_delay} 秒后重试...")
+                _safe_print(f"Waiting {retry_delay}s before retry...")
                 time.sleep(retry_delay)
             else:
-                raise
+                raise ValueError(f"Failed to fetch data for {ticker}. Please check the ticker symbol.")
     else:
-        raise ValueError(f"无法获取 {ticker} 的数据，请检查股票代码是否正确或稍后再试。")
+        raise ValueError(f"Failed to fetch data for {ticker}. Please check the ticker symbol.")
 
     if "Open" in data.columns.get_level_values(0):
         data = data.xs(ticker, axis=1, level=1) if isinstance(data.columns, pd.MultiIndex) else data
